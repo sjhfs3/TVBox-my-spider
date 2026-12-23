@@ -626,19 +626,19 @@
         ],
         "spider": {
           "homeContent": {
-            "loadUrl": "https://xn---5faxbcshqj-7y9qw37kb64aobt.bazhakecoffee.com/filter/2.html"
+            "loadUrl": "https://yeshex.com/filter/2.html"
           },
           "categoryContent": {
-            "loadUrl": "https://xn---5faxbcshqj-7y9qw37kb64aobt.bazhakecoffee.com/filter/${tid}/page/${pg:-1}.html"
+            "loadUrl": "https://yeshex.com/filter/${tid}/page/${pg:-1}.html"
           },
           "detailContent": {
-            "loadUrl": "https://xn---5faxbcshqj-7y9qw37kb64aobt.bazhakecoffee.com/play/${id}/1/1.html"
+            "loadUrl": "https://yeshex.com/play/${id}/1/1.html"
           },
           "playerContent": {
             "loadUrl": "${url}"
           },
           "searchContent": {
-            "loadUrl": "https://xn---5faxbcshqj-7y9qw37kb64aobt.bazhakecoffee.com/vod/search/page/${pg:-1}/tid/2/wd/${key}.html"
+            "loadUrl": "https://yeshex.com/vod/search/page/${pg:-1}/tid/2/wd/${key}.html"
           }
         }
       }

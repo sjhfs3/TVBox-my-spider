@@ -618,6 +618,7 @@
           "blockNetworkImage": true,
           "blockCssAndFont": true,
           "allowList": [
+            "https://registry.npmmirror.com/pako/*",
             "https://vods3.wztswx5izri7ulks1e.com/*"
           ]
         },

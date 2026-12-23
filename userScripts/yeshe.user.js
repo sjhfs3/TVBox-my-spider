@@ -24,8 +24,46 @@
     }
 
     const SITE = location.origin;
-    const LIST_METHODS = {homeContent: 1, categoryContent: 1, searchContent: 1};
     const PLAY_RE = /^\/play\/(\d+)\/1\/1\.html$/;
+    let pageDoc = document;
+
+    // 移动端 UA 拿到的是 gzip+base64 压缩页，依赖外部 pako 解压；这里自行解压，不依赖它加载成功
+    function payloadBytes() {
+        const scripts = document.querySelectorAll('script:not([src])');
+        for (let i = 0; i < scripts.length; i++) {
+            const match = (scripts[i].textContent || '').match(/atob\("([^"]+)"\)/);
+            if (!match) continue;
+            const binary = atob(match[1]);
+            const bytes = new Uint8Array(binary.length);
+            for (let j = 0; j < binary.length; j++) bytes[j] = binary.charCodeAt(j);
+            return bytes;
+        }
+        return null;
+    }
+
+    function decodePayload() {
+        const bytes = payloadBytes();
+        if (!bytes) return Promise.resolve(null);
+        const root = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+        let htmlPromise;
+        if (typeof DecompressionStream !== 'undefined') {
+            const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+            htmlPromise = new Response(stream).text();
+        } else if (root.pako && root.pako.inflate) {
+            htmlPromise = Promise.resolve(root.pako.inflate(bytes, {toText: true}));
+        } else {
+            return Promise.resolve(null);
+        }
+        return htmlPromise.then(html => new DOMParser().parseFromString(html, 'text/html'));
+    }
+
+    function preparePage() {
+        const root = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+        if (root.player_aaaa || document.querySelector('a[href*="/play/"]')) return Promise.resolve();
+        return decodePayload().then(doc => {
+            if (doc && doc.body) pageDoc = doc;
+        }).catch(() => {});
+    }
 
     function cleanText(value) {
         return String(value || '').replace(/\s+/g, ' ').trim();
@@ -70,7 +108,7 @@
     function listItems() {
         const items = [];
         const seen = {};
-        const links = document.querySelectorAll('a[href*="/play/"]');
+        const links = pageDoc.querySelectorAll('a[href*="/play/"]');
         for (let i = 0; i < links.length; i++) {
             const link = links[i];
             let path = '';
@@ -96,13 +134,13 @@
     }
 
     function pageInfo() {
-        const text = cleanText(document.body && document.body.textContent);
+        const text = cleanText(pageDoc.body && pageDoc.body.textContent);
         const match = text.match(/当前\s*(\d+)\s*\/\s*(\d+)\s*页/);
         if (match) {
             return {page: parseInt(match[1], 10), pagecount: parseInt(match[2], 10)};
         }
         const current = parseInt((location.pathname.match(/\/page\/(\d+)/) || [])[1], 10) || 1;
-        const hasNext = !!document.querySelector('a[href*="/page/' + (current + 1) + '/"]');
+        const hasNext = !!pageDoc.querySelector('a[href*="/page/' + (current + 1) + '"]');
         return {page: current, pagecount: hasNext ? current + 1 : current};
     }
 
@@ -114,14 +152,20 @@
     function playerData() {
         const root = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
         if (root.player_aaaa && typeof root.player_aaaa === 'object') return root.player_aaaa;
-        const scripts = document.querySelectorAll('script:not([src])');
+        const scripts = pageDoc.querySelectorAll('script:not([src])');
         for (let i = 0; i < scripts.length; i++) {
             const text = scripts[i].textContent || '';
-            const match = text.match(/(?:var\s+)?player_aaaa\s*=\s*(\{[^;]+\})\s*;?/);
-            if (!match) continue;
-            try {
-                return JSON.parse(match[1]);
-            } catch (e) {
+            const at = text.indexOf('player_aaaa');
+            if (at < 0) continue;
+            const start = text.indexOf('{', at);
+            if (start < 0) continue;
+            const ends = [text.indexOf('};', start), text.lastIndexOf('}')];
+            for (let j = 0; j < ends.length; j++) {
+                if (ends[j] <= start) continue;
+                try {
+                    return JSON.parse(text.slice(start, ends[j] + 1));
+                } catch (e) {
+                }
             }
         }
         return {};
@@ -138,13 +182,13 @@
     }
 
     function metaDescription() {
-        const meta = document.querySelector('meta[property="og:description"], meta[name="description"]');
+        const meta = pageDoc.querySelector('meta[property="og:description"], meta[name="description"]');
         return cleanText(meta && meta.getAttribute('content'));
     }
 
     function episodeMedia(id) {
         const episodes = {};
-        const links = document.querySelectorAll('a[href*="/play/' + id + '/1/"]');
+        const links = pageDoc.querySelectorAll('a[href*="/play/' + id + '/1/"]');
         for (let i = 0; i < links.length; i++) {
             let path = '';
             try {
@@ -155,7 +199,7 @@
             const match = path.match(new RegExp('^/play/' + id + '/1/(\\d+)\\.html$'));
             if (match) episodes[parseInt(match[1], 10)] = absUrl(path);
         }
-        const bodyText = cleanText(document.body && document.body.textContent);
+        const bodyText = cleanText(pageDoc.body && pageDoc.body.textContent);
         const countMatch = bodyText.match(/章节目录\s*[（(]共\s*(\d+)\s*集[）)]/);
         const count = countMatch ? parseInt(countMatch[1], 10) : 0;
         for (let episode = 1; episode <= count; episode++) {
@@ -178,7 +222,7 @@
         const id = String((ids && ids[0]) || data.id ||
             ((location.pathname.match(/^\/play\/(\d+)/) || [])[1] || ''));
         if (!id) return {list: []};
-        const heading = Array.from(document.querySelectorAll('h1')).map(element => cleanText(element.textContent))
+        const heading = Array.from(pageDoc.querySelectorAll('h1')).map(element => cleanText(element.textContent))
             .find(text => text && text !== '夜社') || '';
         const name = cleanText(vodData.vod_name || heading).replace(/\s*-\s*第\s*\d+\s*集\s*$/, '');
         const media = episodeMedia(id);
@@ -210,7 +254,7 @@
         const data = playerData();
         const direct = decodeUrl(data.url || data.video_url || data.videoSrc, data.encrypt);
         if (direct) return direct;
-        const html = document.documentElement ? document.documentElement.innerHTML : '';
+        const html = pageDoc.documentElement ? pageDoc.documentElement.innerHTML : '';
         const match = html.match(/"(?:video_url|videoSrc|url)"\s*:\s*"(https?:\\?\/\\?\/[^"<]+)"/);
         return match ? decodeUrl(match[1], 0) : '';
     }
@@ -253,24 +297,16 @@
         GmSpiderInject.SetSpiderResult(JSON.stringify(result));
     }
 
-    function shouldAnswer() {
-        return !LIST_METHODS[GMSpiderArgs.fName] || listItems().length > 0 ||
-            !!document.querySelector('form[action*="/vod/search"], a[href*="/filter/2"]');
-    }
-
     function run() {
         const fn = GmSpider[GMSpiderArgs.fName];
         if (typeof fn !== 'function') {
             setResult({list: []});
             return;
         }
-        Promise.resolve(fn.apply(null, GMSpiderArgs.fArgs || []))
-            .then(result => {
-                if (shouldAnswer()) setResult(result || {list: []});
-            })
-            .catch(() => {
-                if (shouldAnswer()) setResult({list: []});
-            });
+        preparePage()
+            .then(() => fn.apply(null, GMSpiderArgs.fArgs || []))
+            .then(result => setResult(result || {list: []}))
+            .catch(() => setResult(GMSpiderArgs.fName === 'playerContent' ? {type: 'match'} : {list: []}));
     }
 
     if (document.readyState === 'loading') {

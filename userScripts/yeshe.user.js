@@ -1,0 +1,281 @@
+// ==UserScript==
+// @name         夜社
+// @namespace    gmspider
+// @version      2026.12.23
+// @description  夜社视频与 AI 短剧 GMSpider
+// @author       Luomo
+// @match        https://xn---5faxbcshqj-7y9qw37kb64aobt.bazhakecoffee.com/*
+// @match        https://yeshex.com/*
+// @grant        unsafeWindow
+// @run-at       document-start
+// ==/UserScript==
+
+(function () {
+    'use strict';
+
+    const GMSpiderArgs = {fName: 'homeContent', fArgs: [true]};
+    if (typeof GmSpiderInject !== 'undefined') {
+        try {
+            const args = JSON.parse(GmSpiderInject.GetSpiderArgs());
+            GMSpiderArgs.fName = args.shift();
+            GMSpiderArgs.fArgs = args;
+        } catch (e) {
+        }
+    }
+
+    const SITE = location.origin;
+    const LIST_METHODS = {homeContent: 1, categoryContent: 1, searchContent: 1};
+    const PLAY_RE = /^\/play\/(\d+)\/1\/1\.html$/;
+
+    function cleanText(value) {
+        return String(value || '').replace(/\s+/g, ' ').trim();
+    }
+
+    function absUrl(value) {
+        if (!value) return '';
+        try {
+            return new URL(value, location.href).href;
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function imageUrl(scope) {
+        const img = scope.querySelector('img');
+        if (!img) return '';
+        return absUrl(img.getAttribute('data-original') || img.getAttribute('data-src') || img.getAttribute('src'));
+    }
+
+    function cardScope(link) {
+        return link.closest('li, article, .module-item, .module-card-item, .public-list-box, .vodlist_item') ||
+            link.parentElement || link;
+    }
+
+    function cardName(link, scope) {
+        const title = scope.querySelector('[title], h2, h3, .module-card-item-title, .public-list-exp');
+        return cleanText(link.getAttribute('title') || (title && title.getAttribute('title')) ||
+            (title && title.textContent) || link.textContent);
+    }
+
+    function cardRemarks(scope) {
+        const nodes = scope.querySelectorAll('.module-item-note, .module-card-item-note, .public-list-prb, .pic-text, .duration, .remarks, span');
+        for (let i = 0; i < nodes.length; i++) {
+            const text = cleanText(nodes[i].textContent);
+            const match = text.match(/(?:\d+\s*集|\d{1,2}:\d{2}(?::\d{2})?|已完结|更新至\s*\d+\s*集)/);
+            if (match) return match[0].replace(/\s+/g, '');
+        }
+        return '';
+    }
+
+    function listItems() {
+        const items = [];
+        const seen = {};
+        const links = document.querySelectorAll('a[href*="/play/"]');
+        for (let i = 0; i < links.length; i++) {
+            const link = links[i];
+            let path = '';
+            try {
+                path = new URL(link.getAttribute('href'), location.href).pathname;
+            } catch (e) {
+                continue;
+            }
+            const match = path.match(PLAY_RE);
+            if (!match || seen[match[1]]) continue;
+            const scope = cardScope(link);
+            const name = cardName(link, scope);
+            if (!name) continue;
+            seen[match[1]] = 1;
+            items.push({
+                vod_id: match[1],
+                vod_name: name,
+                vod_pic: imageUrl(scope),
+                vod_remarks: cardRemarks(scope)
+            });
+        }
+        return items;
+    }
+
+    function pageInfo() {
+        const text = cleanText(document.body && document.body.textContent);
+        const match = text.match(/当前\s*(\d+)\s*\/\s*(\d+)\s*页/);
+        if (match) {
+            return {page: parseInt(match[1], 10), pagecount: parseInt(match[2], 10)};
+        }
+        const current = parseInt((location.pathname.match(/\/page\/(\d+)/) || [])[1], 10) || 1;
+        const hasNext = !!document.querySelector('a[href*="/page/' + (current + 1) + '/"]');
+        return {page: current, pagecount: hasNext ? current + 1 : current};
+    }
+
+    function buildList() {
+        const page = pageInfo();
+        return {list: listItems(), page: page.page, pagecount: page.pagecount};
+    }
+
+    function playerData() {
+        const root = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+        if (root.player_aaaa && typeof root.player_aaaa === 'object') return root.player_aaaa;
+        const scripts = document.querySelectorAll('script:not([src])');
+        for (let i = 0; i < scripts.length; i++) {
+            const text = scripts[i].textContent || '';
+            const match = text.match(/(?:var\s+)?player_aaaa\s*=\s*(\{[^;]+\})\s*;?/);
+            if (!match) continue;
+            try {
+                return JSON.parse(match[1]);
+            } catch (e) {
+            }
+        }
+        return {};
+    }
+
+    function decodeUrl(value, encrypt) {
+        let url = String(value || '').replace(/\\\//g, '/').replace(/\\u0026/gi, '&');
+        try {
+            if (Number(encrypt) === 2) url = atob(url);
+            if (Number(encrypt) > 0) url = decodeURIComponent(url);
+        } catch (e) {
+        }
+        return /^https?:\/\//i.test(url) ? url : '';
+    }
+
+    function metaDescription() {
+        const meta = document.querySelector('meta[property="og:description"], meta[name="description"]');
+        return cleanText(meta && meta.getAttribute('content'));
+    }
+
+    function episodeMedia(id) {
+        const episodes = {};
+        const links = document.querySelectorAll('a[href*="/play/' + id + '/1/"]');
+        for (let i = 0; i < links.length; i++) {
+            let path = '';
+            try {
+                path = new URL(links[i].getAttribute('href'), location.href).pathname;
+            } catch (e) {
+                continue;
+            }
+            const match = path.match(new RegExp('^/play/' + id + '/1/(\\d+)\\.html$'));
+            if (match) episodes[parseInt(match[1], 10)] = absUrl(path);
+        }
+        const bodyText = cleanText(document.body && document.body.textContent);
+        const countMatch = bodyText.match(/章节目录\s*[（(]共\s*(\d+)\s*集[）)]/);
+        const count = countMatch ? parseInt(countMatch[1], 10) : 0;
+        for (let episode = 1; episode <= count; episode++) {
+            if (!episodes[episode]) episodes[episode] = SITE + '/play/' + id + '/1/' + episode + '.html';
+        }
+        const numbers = Object.keys(episodes).map(Number).sort((left, right) => left - right);
+        if (!numbers.length) {
+            return [{name: '正片', type: 'webview', ext: {url: SITE + '/play/' + id + '/1/1.html'}}];
+        }
+        return numbers.map(episode => ({
+            name: '第' + (episode < 10 ? '0' + episode : episode) + '集',
+            type: 'webview',
+            ext: {url: episodes[episode]}
+        }));
+    }
+
+    function buildDetail(ids) {
+        const data = playerData();
+        const vodData = data.vod_data || {};
+        const id = String((ids && ids[0]) || data.id ||
+            ((location.pathname.match(/^\/play\/(\d+)/) || [])[1] || ''));
+        if (!id) return {list: []};
+        const heading = Array.from(document.querySelectorAll('h1')).map(element => cleanText(element.textContent))
+            .find(text => text && text !== '夜社') || '';
+        const name = cleanText(vodData.vod_name || heading).replace(/\s*-\s*第\s*\d+\s*集\s*$/, '');
+        const media = episodeMedia(id);
+        return {
+            list: [{
+                vod_id: id,
+                vod_name: name,
+                vod_pic: absUrl(vodData.vod_pic || ''),
+                vod_remarks: media.length > 1 ? '共' + media.length + '集' : '',
+                type_name: cleanText(vodData.vod_class),
+                vod_content: metaDescription(),
+                vod_play_data: [{from: '夜社', media: media}]
+            }]
+        };
+    }
+
+    function currentMediaUrl() {
+        const video = document.querySelector('video');
+        const sources = [
+            video && video.currentSrc,
+            video && video.getAttribute('src'),
+            document.querySelector('video source[src], source[src]') &&
+                document.querySelector('video source[src], source[src]').getAttribute('src')
+        ];
+        for (let i = 0; i < sources.length; i++) {
+            const url = absUrl(sources[i]);
+            if (/^https?:\/\//i.test(url)) return url;
+        }
+        const data = playerData();
+        const direct = decodeUrl(data.url || data.video_url || data.videoSrc, data.encrypt);
+        if (direct) return direct;
+        const html = document.documentElement ? document.documentElement.innerHTML : '';
+        const match = html.match(/"(?:video_url|videoSrc|url)"\s*:\s*"(https?:\\?\/\\?\/[^"<]+)"/);
+        return match ? decodeUrl(match[1], 0) : '';
+    }
+
+    const GmSpider = {
+        homeContent() {
+            return {
+                class: [
+                    {type_id: '2', type_name: '视频'},
+                    {type_id: '13', type_name: 'AI短剧'}
+                ],
+                list: listItems()
+            };
+        },
+        categoryContent() {
+            return buildList();
+        },
+        searchContent() {
+            return buildList();
+        },
+        detailContent(ids) {
+            return buildDetail(ids);
+        },
+        playerContent() {
+            const url = currentMediaUrl();
+            if (!url) return {name: '夜社', type: 'match'};
+            return {
+                name: '夜社',
+                type: 'finalUrl',
+                ext: {
+                    url: url,
+                    header: {Referer: SITE + '/', 'User-Agent': navigator.userAgent}
+                }
+            };
+        }
+    };
+
+    function setResult(result) {
+        if (typeof GmSpiderInject === 'undefined' || !GmSpiderInject.SetSpiderResult) return;
+        GmSpiderInject.SetSpiderResult(JSON.stringify(result));
+    }
+
+    function shouldAnswer() {
+        return !LIST_METHODS[GMSpiderArgs.fName] || listItems().length > 0 ||
+            !!document.querySelector('form[action*="/vod/search"], a[href*="/filter/2"]');
+    }
+
+    function run() {
+        const fn = GmSpider[GMSpiderArgs.fName];
+        if (typeof fn !== 'function') {
+            setResult({list: []});
+            return;
+        }
+        Promise.resolve(fn.apply(null, GMSpiderArgs.fArgs || []))
+            .then(result => {
+                if (shouldAnswer()) setResult(result || {list: []});
+            })
+            .catch(() => {
+                if (shouldAnswer()) setResult({list: []});
+            });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => setTimeout(run, 0));
+    } else {
+        setTimeout(run, 0);
+    }
+})();

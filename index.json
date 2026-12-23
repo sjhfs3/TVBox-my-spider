@@ -599,6 +599,51 @@
       }
     },
     {
+      "key": "YESHE",
+      "name": "✨夜社",
+      "type": 3,
+      "quickSearch": 1,
+      "searchable": 1,
+      "changeable": 0,
+      "filterable": 0,
+      "timeout": 60,
+      "style": {
+        "type": "rect",
+        "ratio": 1.78
+      },
+      "api": "csp_GM",
+      "ext": {
+        "userScript": "./userScripts/yeshe.user.js",
+        "webViewSettings": {
+          "blockNetworkImage": true,
+          "blockCssAndFont": true,
+          "allowList": [
+            "https://vods3.wztswx5izri7ulks1e.com/*"
+          ]
+        },
+        "playUrlMatch": [
+          "https://vods3.wztswx5izri7ulks1e.com/*/play.m3u8*"
+        ],
+        "spider": {
+          "homeContent": {
+            "loadUrl": "https://xn---5faxbcshqj-7y9qw37kb64aobt.bazhakecoffee.com/filter/2.html"
+          },
+          "categoryContent": {
+            "loadUrl": "https://xn---5faxbcshqj-7y9qw37kb64aobt.bazhakecoffee.com/filter/${tid}/page/${pg:-1}.html"
+          },
+          "detailContent": {
+            "loadUrl": "https://xn---5faxbcshqj-7y9qw37kb64aobt.bazhakecoffee.com/play/${id}/1/1.html"
+          },
+          "playerContent": {
+            "loadUrl": "${url}"
+          },
+          "searchContent": {
+            "loadUrl": "https://xn---5faxbcshqj-7y9qw37kb64aobt.bazhakecoffee.com/vod/search/page/${pg:-1}/tid/2/wd/${key}.html"
+          }
+        }
+      }
+    },
+    {
       "key": "netflav",
       "name": "⛔NETFLAV",
       "type": 3,

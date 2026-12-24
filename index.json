@@ -610,7 +610,7 @@
       "timeout": 60,
       "style": {
         "type": "rect",
-        "ratio": 1
+        "ratio": 1.5
       },
       "api": "csp_GM",
       "ext": {

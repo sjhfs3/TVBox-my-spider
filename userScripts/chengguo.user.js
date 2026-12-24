@@ -38,6 +38,19 @@
         }
     }
 
+    // 原始封面是密文字节；站点 /_img/<base64url(原地址)>.<扩展名> 会返回解密后的图片
+    function coverUrl(cover) {
+        if (!cover) return '';
+        const url = cover.url || cover.fallback_url || '';
+        if (!url || !cover.encrypted) return absUrl(url);
+        const bytes = new TextEncoder().encode(url);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        const encoded = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        const ext = (url.match(/\.(\w+)(?:[?#]|$)/) || [])[1] || 'png';
+        return SITE + '/_img/' + encoded + '.' + ext;
+    }
+
     function nuxtData() {
         const root = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
         const nuxt = root.__NUXT__ || window.__NUXT__ || {};
@@ -72,7 +85,7 @@
         }).map(item => ({
             vod_id: item.slug,
             vod_name: cleanText(item.title),
-            vod_pic: absUrl(item.cover && (item.cover.url || item.cover.fallback_url)),
+            vod_pic: coverUrl(item.cover),
             vod_remarks: remarks(item)
         }));
     }
@@ -90,11 +103,12 @@
             if (!name) continue;
             seen[match[1]] = 1;
             const img = card.querySelector('img');
+            const src = img ? (img.getAttribute('data-src') || img.getAttribute('src') || '') : '';
             const labels = Array.from(card.querySelectorAll('span')).map(el => cleanText(el.textContent));
             items.push({
                 vod_id: match[1],
                 vod_name: name,
-                vod_pic: absUrl(img && (img.getAttribute('data-src') || img.getAttribute('src'))),
+                vod_pic: /^(blob:|data:)/.test(src) ? '' : absUrl(src),
                 vod_remarks: labels.find(label => /(?:更新至|全)\s*\d+\s*集/.test(label)) || ''
             });
         }
@@ -155,7 +169,7 @@
             list: [{
                 vod_id: id,
                 vod_name: cleanText(data.title || document.querySelector('h1') && document.querySelector('h1').textContent),
-                vod_pic: absUrl(data.cover && (data.cover.url || data.cover.fallback_url)),
+                vod_pic: coverUrl(data.cover),
                 vod_remarks: remarks(data),
                 type_name: tags || cleanText(data.channel && data.channel.name),
                 vod_content: cleanText(data.description || data.intro || ''),

@@ -406,19 +406,19 @@
         },
         "spider": {
           "homeContent": {
-            "loadUrl": "https://huangguoai.com/"
+            "loadUrl": "https://klhs.sugkkcrg.cc/"
           },
           "categoryContent": {
-            "loadUrl": "https://huangguoai.com/${tid}/${pg:-1}/"
+            "loadUrl": "https://klhs.sugkkcrg.cc/${tid}/${pg:-1}/"
           },
           "detailContent": {
-            "loadUrl": "https://huangguoai.com/video/${id}/"
+            "loadUrl": "https://klhs.sugkkcrg.cc/video/${id}/"
           },
           "playerContent": {
             "loadUrl": "${url}"
           },
           "searchContent": {
-            "loadUrl": "https://huangguoai.com/search/video/${key}/"
+            "loadUrl": "https://klhs.sugkkcrg.cc/search/video/${key}/"
           }
         }
       }
@@ -599,6 +599,48 @@
       }
     },
     {
+      "key": "1anime",
+      "name": "✨第一动漫",
+      "type": 3,
+      "quickSearch": 1,
+      "searchable": 1,
+      "changeable": 0,
+      "filterable": 0,
+      "timeout": 60,
+      "style": {
+        "type": "rect",
+        "ratio": 0.71
+      },
+      "api": "csp_GM",
+      "ext": {
+        "userScript": "./userScripts/1anime.user.js",
+        "webViewSettings": {
+          "blockNetworkImage": true,
+          "blockCssAndFont": true
+        },
+        "playUrlMatch": [
+          "https://*.577844.xyz/*.m3u8*"
+        ],
+        "spider": {
+          "homeContent": {
+            "loadUrl": "https://1anime.me/vodshow/3-----------.html"
+          },
+          "categoryContent": {
+            "loadUrl": "https://1anime.me/vodshow/${tid}--------${pg:-1}---.html"
+          },
+          "detailContent": {
+            "loadUrl": "https://1anime.me/voddetail/${id}.html"
+          },
+          "playerContent": {
+            "loadUrl": "${url}"
+          },
+          "searchContent": {
+            "loadUrl": "https://1anime.me/vodsearch/${key}----------${pg:-1}---.html"
+          }
+        }
+      }
+    },
+    {
       "key": "ChengGuo",
       "name": "✨橙果短剧",
       "type": 3,
@@ -609,7 +651,7 @@
       "timeout": 60,
       "style": {
         "type": "rect",
-        "ratio": 0.8
+        "ratio": 0.78
       },
       "api": "csp_GM",
       "ext": {

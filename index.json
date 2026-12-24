@@ -401,6 +401,7 @@
           "blockNetworkImage": false,
           "blockCssAndFont": true,
           "allowList": [
+            "https://*.xafakw.cn/*",
             "https://*.wirqed.cn/*"
           ]
         },

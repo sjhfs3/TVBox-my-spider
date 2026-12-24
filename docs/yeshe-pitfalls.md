@@ -140,3 +140,85 @@ $html = (New-Object IO.StreamReader($gz, [Text.Encoding]::UTF8)).ReadToEnd()
 - 以上修复已在“Android UA + 拦截 `pako`”的浏览器环境中验证，尚未在真机上验证。
 - 如果手机 WebView 不支持 `DecompressionStream`，而 `pako` 也加载失败，脚本会立即返回空列表，不会转圈，但不会显示内容。如果遇到这种情况，可以把 `pako_inflate.min.js` 放到 `Spiders-Lib/`，再通过 `@require` 引入。
 - 站点以后如果更换压缩方式，比如改用 `deflate` 或其他加载器，需要同步修改 `decodePayload()`。
+
+---
+
+# 附：黄果短剧（HuangGuoAi）更换网址清单
+
+相关文件：
+
+- `userScripts/huangguoai.user.js`
+- `index.json` 中 `key` 为 `HuangGuoAi` 的条目
+
+## 只改 `index.json` 不会生效
+
+2026-12 网址从 `huangguoai.com` 换成 `klhs.sugkkcrg.cc` 时，只改了 `index.json` 里的 `loadUrl`，手机上没有任何变化。原因是脚本的 `@match` 仍然只匹配旧域名。宿主打开新域名后，脚本根本没有注入，也就没人回结果。
+
+**网址变了，至少要改下面两个文件。**
+
+## 必须修改的地方
+
+### 1. `userScripts/huangguoai.user.js` 的 `@match`
+
+在头部注释里加一行新域名，旧域名可以保留：
+
+```js
+// @match        https://huangguoai.com/*
+// @match        https://klhs.sugkkcrg.cc/*
+// @match        https://<新域名>/*
+```
+
+脚本其他地方都不用改。所有站内地址都由 `const SITE = location.origin` 生成，包括接口、分集页和 `Referer`，会自动跟着当前域名变化。
+
+### 2. `index.json` 中 `HuangGuoAi` 的 4 个 `loadUrl`
+
+把域名部分替换掉，路径保持不变：
+
+| 字段 | 当前值 |
+| --- | --- |
+| `homeContent` | `https://klhs.sugkkcrg.cc/` |
+| `categoryContent` | `https://klhs.sugkkcrg.cc/${tid}/${pg:-1}/` |
+| `detailContent` | `https://klhs.sugkkcrg.cc/video/${id}/` |
+| `searchContent` | `https://klhs.sugkkcrg.cc/search/video/${key}/` |
+
+`playerContent` 的 `loadUrl` 是 `${url}`，不用改。
+
+## 可能需要修改的地方
+
+### 3. 图片域名 `webViewSettings.allowList`
+
+封面图片不在站点域名下，而是在单独的图片 CDN 上，当前是 `*.xafakw.cn`。站点换网址时，图片 CDN 不一定会跟着换。
+
+检查方法：打开新站点的分类页，看卡片 `img` 的 `data-src` 指向哪个域名。如果不在 allowList 里，就加进去。
+
+WebP 封面的域名可以在页面里找到，位置是 `#crypto-image-config` 的 `cdn.webp.base`，当前是 `new2.xafakw.cn`，也包含在 `*.xafakw.cn` 中。
+
+### 4. 站点改版时需要检查的代码
+
+只换域名不需要动这些地方。但如果换网址时站点也改版了，下面几项要逐个检查：
+
+| 检查项 | 当前实现 | 失效时的表现 |
+| --- | --- | --- |
+| 分类 | `recommend`、`newest`、`original`、`ai-duanju`、`ai-manju` | 某个分类返回 410 或为空。`ai-huanlian` 和 `ai-mogai` 就是这样下线的 |
+| 列表卡片 | `.hg-card-grid .hg-drama-card`，封面在 `img[data-src]` | 列表为空，或者全都没有封面 |
+| 封面解密 | AES-CBC，密钥从 `window.CryptoImageProtocol` 读取，读不到时用 `KEY_FALLBACK` 和 `IV_FALLBACK` | 封面为空。解密后的数据不是图片 |
+| 播放 | `POST /api/videos/<id>/episodes/<ep>/playback`，取 `data.streams.main` | 返回 `url: ''`，点击后无法播放 |
+| 分集页 | 第 1 集是 `/video/<id>/`，后面是 `/video/<id>/ep-N/` | 只能播放第 1 集，或者打开 404 |
+
+## 换网址后的验证顺序
+
+1. 用 Android UA 请求新域名首页，确认返回 200，页面里有 `/video/` 链接。没有就先排查重定向或挑战页。
+2. 运行 `node --check userScripts/huangguoai.user.js`，并用 Node 解析 `index.json`，确认语法正确。
+3. 在新域名的分类页里取一个 `img[data-src]`，下载后检查开头字节。原图是密文；解密后应该以 `ffd8ff`（JPEG）或 `89504e47`（PNG）开头。
+4. 在分集页执行 `fetch('/api/videos/<id>/episodes/1/playback', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'})`，确认 `data.streams.main` 能拿到 m3u8 地址。
+5. 提交并推送到 GitHub，再清除手机上的源缓存。
+
+## 封面显示不出来时
+
+如果图片 CDN 返回 403，并且内容是：
+
+```
+access area mismatch, deploy_area:'Oversea', node_area:'Domestic'
+```
+
+说明这个 CDN 只面向海外部署，会拒绝被识别为国内网络的请求。这不是脚本问题，站点网页自己的封面也会显示不出来。手机开代理后再试。

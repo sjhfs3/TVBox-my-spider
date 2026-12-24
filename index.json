@@ -600,6 +600,53 @@
       }
     },
     {
+      "key": "Luyitian",
+      "name": "✨撸一天",
+      "type": 3,
+      "quickSearch": 1,
+      "searchable": 1,
+      "changeable": 0,
+      "filterable": 0,
+      "timeout": 60,
+      "style": {
+        "type": "rect",
+        "ratio": 1
+      },
+      "api": "csp_GM",
+      "ext": {
+        "userScript": "./userScripts/luyitian.user.js",
+        "webViewSettings": {
+          "blockNetworkImage": true,
+          "blockCssAndFont": true,
+          "allowList": [
+            "https://*.lj261214.top/*",
+            "https://*.slp261028.top/*",
+            "https://*.xbv2608.com/*"
+          ]
+        },
+        "playUrlMatch": [
+          "https://*.xbv2608.com/*.m3u8*"
+        ],
+        "spider": {
+          "homeContent": {
+            "loadUrl": "https://luyitian.com/"
+          },
+          "categoryContent": {
+            "loadUrl": "https://luyitian.com/vodtype/${tid}/page/${pg:-1}/"
+          },
+          "detailContent": {
+            "loadUrl": "https://luyitian.com/vodplay/${id}-1-1/"
+          },
+          "playerContent": {
+            "loadUrl": "${url}"
+          },
+          "searchContent": {
+            "loadUrl": "https://luyitian.com/vodsearch/${key}----------${pg:-1}---.html"
+          }
+        }
+      }
+    },
+    {
       "key": "1anime",
       "name": "✨第一动漫",
       "type": 3,

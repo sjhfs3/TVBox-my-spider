@@ -108,7 +108,7 @@
     function cardStyle(pic) {
         return {
             type: 'rect',
-            ratio: /\/short\/vod\//.test(pic) ? 0.75 : 1.78
+            ratio: /\/short\/vod\//.test(pic) ? 0.75 : 1.52
         };
     }
 

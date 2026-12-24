@@ -599,6 +599,52 @@
       }
     },
     {
+      "key": "ChengGuo",
+      "name": "✨橙果短剧",
+      "type": 3,
+      "quickSearch": 0,
+      "searchable": 1,
+      "changeable": 0,
+      "filterable": 0,
+      "timeout": 60,
+      "style": {
+        "type": "rect",
+        "ratio": 0.8
+      },
+      "api": "csp_GM",
+      "ext": {
+        "userScript": "./userScripts/chengguo.user.js",
+        "webViewSettings": {
+          "blockNetworkImage": false,
+          "blockCssAndFont": true,
+          "allowList": [
+            "https://tx-vv.doudou520.online/*",
+            "https://hls.wobiuy.cn/*"
+          ]
+        },
+        "playUrlMatch": [
+          "https://hls.wobiuy.cn/*.m3u8*"
+        ],
+        "spider": {
+          "homeContent": {
+            "loadUrl": "https://chengguodj.com/"
+          },
+          "categoryContent": {
+            "loadUrl": "https://chengguodj.com/${tid}/page-${pg:-1}"
+          },
+          "detailContent": {
+            "loadUrl": "https://chengguodj.com/drama/${id}"
+          },
+          "playerContent": {
+            "loadUrl": "${url}"
+          },
+          "searchContent": {
+            "loadUrl": "https://chengguodj.com/search?q=${key}&page=${pg:-1}"
+          }
+        }
+      }
+    },
+    {
       "key": "YESHE",
       "name": "✨夜社",
       "type": 3,

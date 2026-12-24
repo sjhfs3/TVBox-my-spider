@@ -105,6 +105,13 @@
         return '';
     }
 
+    function cardStyle(pic) {
+        return {
+            type: 'rect',
+            ratio: /\/short\/vod\//.test(pic) ? 0.75 : 1.78
+        };
+    }
+
     function listItems() {
         const items = [];
         const seen = {};
@@ -123,10 +130,12 @@
             const name = cardName(link, scope);
             if (!name) continue;
             seen[match[1]] = 1;
+            const pic = imageUrl(scope);
             items.push({
                 vod_id: match[1],
                 vod_name: name,
-                vod_pic: imageUrl(scope),
+                vod_pic: pic,
+                style: cardStyle(pic),
                 vod_remarks: cardRemarks(scope)
             });
         }
@@ -264,7 +273,18 @@
             return {
                 class: [
                     {type_id: '2', type_name: '视频'},
-                    {type_id: '13', type_name: 'AI短剧'}
+                    {type_id: '13', type_name: 'AI短剧'},
+                    {type_id: '11', type_name: '国产视频'},
+                    {type_id: '12', type_name: '日本AV'},
+                    {type_id: '14', type_name: '欧美无码'},
+                    {type_id: '35', type_name: '韩国BJ'},
+                    {type_id: '1', type_name: '动漫'},
+                    {type_id: '7', type_name: '同人作品'},
+                    {type_id: '8', type_name: '动画卡通'},
+                    {type_id: '10', type_name: '3D动漫'},
+                    {type_id: '9', type_name: '中文动漫'},
+                    {type_id: '32', type_name: '里番'},
+                    {type_id: '33', type_name: '泡面番'}
                 ],
                 list: listItems()
             };

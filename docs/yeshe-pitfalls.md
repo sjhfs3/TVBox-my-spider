@@ -222,3 +222,89 @@ access area mismatch, deploy_area:'Oversea', node_area:'Domestic'
 ```
 
 说明这个 CDN 只面向海外部署，会拒绝被识别为国内网络的请求。这不是脚本问题，站点网页自己的封面也会显示不出来。手机开代理后再试。
+
+---
+
+# 附：橙果短剧（ChengGuo）部分详情没有选集
+
+相关文件：
+
+- `userScripts/chengguo.user.js`
+- `index.json` 中 `key` 为 `ChengGuo` 的条目
+
+## 现象
+
+手机端有些短剧能正常显示全部选集，有些短剧详情页只有一个“正片”，没有完整选集。例如：
+
+- 详情页：`https://chengguodj.com/drama/dj-f94a9d6f`
+- 播放页：`https://chengguodj.com/play/dj-f94a9d6f/1`
+- 页面实际显示“共 10 集”，但脚本最初只生成了一个“正片”。
+
+## 原因
+
+橙果是 Nuxt 页面，详情数据在 `window.__NUXT__.data` 中。这个对象可能同时包含多项页面载荷，顺序并不保证详情数据排在第一项。
+
+以“替嫁将军府”为例，页面中有两项数据：
+
+1. 第一项只有 `items`、`total` 和 `pagination`，属于推荐列表。
+2. 第二项才包含 `slug`、`title`、`total_episode_count` 和 `episodes`，属于当前短剧详情。
+
+原来的 `nuxtData()` 遇到第一项带 `data` 的载荷就立即返回。`detailData()` 因而读到推荐列表，`episodeCount()` 无法找到任何集数字段，得到 `0`。生成选集时使用了 `Math.max(1, count)`，所以最终只显示一个“正片”。
+
+## 修复
+
+详情解析不能默认使用 `__NUXT__.data` 的第一项。应先从当前路由 `/drama/<id>` 提取短剧 ID，再遍历所有 Nuxt 数据项，选择 `slug === id` 的详情对象：
+
+```js
+const entries = Object.values((window.__NUXT__ || {}).data || {});
+const id = (location.pathname.match(/^\/drama\/([^/?#]+)/) || [])[1] || '';
+
+for (let i = 0; i < entries.length; i++) {
+   const data = entries[i] && entries[i].data;
+   const detail = data && (data.drama || data.detail || data);
+   if (detail && detail.slug === id) return detail;
+}
+```
+
+保留原来的 `nuxtData()` 作为兜底，避免站点以后恢复为单项载荷或把详情包进 `data.drama`、`data.detail` 时直接返回空数据。
+
+## 验证方法
+
+不能只确认网页上肉眼可见选集，还要验证脚本实际选中的 Nuxt 数据项。使用 Android UA 打开详情页后检查：
+
+```js
+const entries = Object.values((window.__NUXT__ || {}).data || {});
+const id = location.pathname.match(/^\/drama\/([^/?#]+)/)?.[1] || '';
+const detail = entries
+   .map(entry => entry && entry.data)
+   .map(data => data && (data.drama || data.detail || data))
+   .find(data => data && data.slug === id);
+
+console.log({
+   id,
+   selectedSlug: detail && detail.slug,
+   total: detail && detail.total_episode_count,
+   episodes: detail && detail.episodes && detail.episodes.length
+});
+```
+
+“替嫁将军府”的验证结果应为：
+
+- `selectedSlug: "dj-f94a9d6f"`
+- `total: 10`
+- `episodes: 10`
+- `detailContent()` 最终生成 10 个 `media` 项
+
+修改后还要运行：
+
+```powershell
+node --check userScripts/chengguo.user.js
+```
+
+## 经验
+
+- `window.__NUXT__.data` 是页面载荷集合，不是固定结构的单个详情对象。
+- 不要依赖对象遍历顺序判断哪一项是详情，应使用路由 ID、`slug` 等稳定标识匹配。
+- “有些视频正常、有些没有选集”通常说明解析逻辑依赖了数据顺序或可选字段，而不是播放规则整体失效。
+- 页面 DOM 中的 `/play/<id>/<episode>` 链接可以作为排查依据，但当前修复应优先读取结构化详情数据中的 `total_episode_count` 和 `episodes`。
+- 本地修复后仍需提交并推送到 GitHub，再清除手机端源缓存。

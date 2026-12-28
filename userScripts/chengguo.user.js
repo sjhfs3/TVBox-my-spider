@@ -137,6 +137,14 @@
     }
 
     function detailData() {
+        const root = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+        const entries = Object.values((root.__NUXT__ || window.__NUXT__ || {}).data || {});
+        const id = (location.pathname.match(/^\/drama\/([^/?#]+)/) || [])[1] || '';
+        for (let i = 0; i < entries.length; i++) {
+            const data = entries[i] && entries[i].data;
+            const detail = data && (data.drama || data.detail || data);
+            if (detail && detail.slug === id) return detail;
+        }
         const data = nuxtData();
         return data.drama || data.detail || data;
     }
